@@ -12,7 +12,8 @@ namespace {
 		Dot,
 		FloatPart,
 		ExpSign,
-		ExpDigit
+		ExpDigit,
+		ExpPlusMinus
 	};
 }
 
@@ -64,7 +65,7 @@ void TPostfix::toLexemes() {
 
 	//лямбда на сброс операнда
 	auto dropNumber = [&](size_t currPos) {
-		if (state == LexerState::Dot || state == LexerState::ExpSign)
+		if (state == LexerState::Dot || state == LexerState::ExpSign || state == LexerState::ExpPlusMinus)
 			throw ExpressionError("Uncompleted operand " + temp, currPos);
 		double value = 0.0;
 		try {
@@ -139,7 +140,7 @@ void TPostfix::toLexemes() {
 			//предыдущее: экспонента
 			else if (state == LexerState::ExpSign) {
 				if (c == '+' || c == '-') {
-					state = LexerState::ExpDigit;
+					state = LexerState::ExpPlusMinus;
 					temp.push_back(c);
 					continue;
 				}
@@ -150,6 +151,16 @@ void TPostfix::toLexemes() {
 				}
 				throw ExpressionError("Expected + or - or digit after e", i);
 			}
+			//предыдущее: знак экспоненты
+			else if (state == LexerState::ExpPlusMinus) {
+				if (isdigit(u_c)) {
+					state = LexerState::ExpDigit;
+					temp.push_back(c);
+					continue;
+				}
+				throw ExpressionError("Expected number after sign after e", i);
+			}
+			//предыдущее: цифра экспоненты
 			else if (state == LexerState::ExpDigit) {
 				if (isdigit(u_c)) {
 					temp.push_back(c);
@@ -220,7 +231,7 @@ void TPostfix::toLexemes() {
 		}
 
 		//не распознан символ
-		throw ExpressionError("Unrecognized symbol " + c, i);
+		throw ExpressionError(string("Unrecognized symbol ") + c, i);
 	}
 
 	if (state != LexerState::Start)
