@@ -281,6 +281,66 @@ void TPostfix::syntaxCheck() const {
 	}
 }
 
+//конвертинг в постфиксную форму
+void TPostfix::toPostfix() {
+	TStack<Lexeme> opStack(lexemes.size());
+
+	for (size_t i = 0; i < lexemes.size();i++) {
+		const Lexeme& curr = lexemes[i];
+
+		//операнды сразу в запись
+		if (curr.type == LexemeType::Operand) {
+			postfix_lexemes.push_back(curr);
+		}
+
+		//унарный минус ложим поверх всегда тк наивысший приоритет
+		else if (curr.type == LexemeType::UnaryOp) {
+			opStack.push(curr);
+		}
+
+		//бинарна€ операци€ с чеком приоритетов 
+		else if (curr.type == LexemeType::BinaryOp) {
+			while (!opStack.isEmpty()) {
+				Lexeme top = opStack.top();
+				//скобки имеют мин приоритет
+				if (top.type == LexemeType::OpenBracket)
+					break;
+
+				bool pop = (top.priority >= curr.priority);
+				if (!pop)
+					break;
+
+				postfix_lexemes.push_back(opStack.pop());
+			}
+			opStack.push(curr);
+		}
+
+		//открывающие скобки ложатс€ всегда
+		else if (curr.type == LexemeType::OpenBracket) {
+			opStack.push(curr);
+		}
+
+		//закрывающие скобки вытесн€ют всЄ до первой открывающей
+		else if (curr.type == LexemeType::CloseBracket) {
+			while (!opStack.isEmpty() && opStack.top().type != LexemeType::OpenBracket)
+				postfix_lexemes.push_back(opStack.pop());
+			if (opStack.isEmpty())
+				throw ExpressionError("Excess closing bracket", curr.position);
+			opStack.pop(); //чистим скобку открывающую
+		}
+	}
+
+	while (!opStack.isEmpty()) {
+		Lexeme unload = opStack.pop();
+		if (unload.type == LexemeType::OpenBracket || unload.type == LexemeType::CloseBracket)
+			throw ExpressionError("Brackets error", unload.position);
+
+		postfix_lexemes.push_back(unload);
+	}
+}
+
+
+
 
 
 
