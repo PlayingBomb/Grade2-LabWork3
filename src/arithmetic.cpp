@@ -21,8 +21,8 @@ void TPostfix::setExpression(const string& exp) {
 	lexemes.clear();
 	postfix_lexemes.clear();
 
-	syntaxCheck();
 	toLexemes();
+	syntaxCheck();
 	toPostfix();
 }
 
@@ -81,6 +81,7 @@ void TPostfix::toLexemes() {
 		lexeme.position = startLexemePos;
 
 		lexemes.push_back(lexeme);
+		temp.clear();
 		state = LexerState::Start;
 	};
 
@@ -166,7 +167,7 @@ void TPostfix::toLexemes() {
 
 		//начало операнда
 		if (isdigit(u_c)) {
-			state == LexerState::Digit;
+			state = LexerState::Digit;
 			startLexemePos = i;
 			temp.push_back(c);
 			continue;
@@ -265,7 +266,7 @@ void TPostfix::syntaxCheck() const {
 
 			//после бинарного унарного ( не бинарный унарный )
 			if (curr.type == LexemeType::BinaryOp || curr.type == LexemeType::UnaryOp || curr.type == LexemeType::OpenBracket)
-				if (next.type == LexemeType::BinaryOp || next.type == LexemeType::UnaryOp || next.type == LexemeType::CloseBracket)
+				if (next.type == LexemeType::BinaryOp || next.type == LexemeType::CloseBracket)
 					throw ExpressionError("Expected Operand, Open Bracket after " + curr.lexeme, next.position);
 
 		}
@@ -340,12 +341,12 @@ void TPostfix::toPostfix() {
 }
 
 //вывод постфикса
-string& TPostfix::getStringPostfix() const {
-	ostringstream cout;
+string TPostfix::getStringPostfix() const {
+	ostringstream sout;
 	for (size_t i = 0; i < postfix_lexemes.size(); i++)
-		cout << postfix_lexemes[i].lexeme;
+		sout << postfix_lexemes[i].lexeme;
 
-	return cout.str();
+	return sout.str();
 }
 
 //калькулэйтинг

@@ -11,8 +11,8 @@
 using namespace std;
 
 class ExpressionError : public runtime_error {
-	size_t error_position;
 public:
+	size_t error_position;
 	ExpressionError(const string& msg, size_t pos) : error_position(pos), runtime_error(msg + " at position " + std::to_string(pos)) {}
 };
 
@@ -55,7 +55,7 @@ public:
 
 
 	const string& getInfix() const noexcept;
-	string& getStringPostfix() const;
+	string getStringPostfix() const;
 	const vector<Lexeme>& getLexemePostfix() const noexcept;
 
 	double calculate() const;
