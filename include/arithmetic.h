@@ -30,7 +30,7 @@ public:
 	struct Lexeme {
 		string lexeme;
 		LexemeType type;
-		double vaule = 0.0;
+		double value = 0.0;
 		int priority = 0;
 		bool isUnary = false;
 		size_t position = 0;

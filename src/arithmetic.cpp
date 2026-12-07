@@ -77,7 +77,7 @@ void TPostfix::toLexemes() {
 		Lexeme lexeme;
 		lexeme.type = LexemeType::Operand;
 		lexeme.lexeme = temp;
-		lexeme.vaule = value;
+		lexeme.value = value;
 		lexeme.position = startLexemePos;
 
 		lexemes.push_back(lexeme);
@@ -339,6 +339,62 @@ void TPostfix::toPostfix() {
 	}
 }
 
+//вывод постфикса
+string& TPostfix::getStringPostfix() const {
+	ostringstream cout;
+	for (size_t i = 0; i < postfix_lexemes.size(); i++)
+		cout << postfix_lexemes[i].lexeme;
+
+	return cout.str();
+}
+
+//калькулэйтинг
+double TPostfix::calculate() const {
+	if (postfix_lexemes.empty())
+		throw ExpressionError("Postfix expression is empty", 0);
+
+	TStack<double> valueStack(postfix_lexemes.size());
+
+	for (size_t i = 0; i < postfix_lexemes.size();i++) {
+		const Lexeme& curr = postfix_lexemes[i];
+
+		if (curr.type == LexemeType::Operand) {
+			valueStack.push(curr.value);
+		}
+		else if (curr.type == LexemeType::UnaryOp) {
+			if (valueStack.getAmount() < 1)
+				throw ExpressionError("Cannot find operand for ~", curr.position);
+			valueStack.push(-valueStack.pop());
+		}
+		else if (curr.type == LexemeType::BinaryOp) {
+			if (valueStack.getAmount() < 2)
+				throw ExpressionError("Cannot find operands for " + curr.lexeme, curr.position);
+
+			double right = valueStack.pop();
+			double left = valueStack.pop();
+
+			if (curr.lexeme == "+") {
+				valueStack.push(left + right);
+			}
+			else if (curr.lexeme == "-") {
+				valueStack.push(left - right);
+			}
+			else if (curr.lexeme == "*") {
+				valueStack.push(left * right);
+			}
+			else if (curr.lexeme == "/") {
+				if (right == 0.0)
+					throw ExpressionError("Cannot divide by zero", curr.position);
+				valueStack.push(left / right);
+			}
+		}
+	}
+	
+	if (valueStack.getAmount() != 1)
+		throw ExpressionError("Incorrect stack state after calculating", 0);
+
+	return valueStack.top();
+}
 
 
 
