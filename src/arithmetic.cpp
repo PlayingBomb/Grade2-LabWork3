@@ -229,6 +229,61 @@ void TPostfix::toLexemes() {
 		throw ExpressionError("Empty expression", 0);
 }
 
+//препроверка верности выражения
+void TPostfix::syntaxCheck() const {
+	TStack<size_t> bracketsPos(lexemes.size());
+
+	const Lexeme& first = lexemes[0];
+	if (first.type == LexemeType::BinaryOp || first.type == LexemeType::CloseBracket)
+		throw ExpressionError("Expression cannot start with " + first.lexeme, 0);
+
+	for (size_t i = 0; i < lexemes.size();i++) {
+		const Lexeme& curr = lexemes[i];
+
+		//скобки
+		if (curr.type == LexemeType::OpenBracket) {
+			bracketsPos.push(curr.position);
+		}
+		else if (curr.type == LexemeType::CloseBracket) {
+			if (bracketsPos.isEmpty())
+				throw ExpressionError("Excess closing bracket", curr.position);
+			bracketsPos.pop();
+		}
+
+		//не первый или последний элемент
+		if (i + 1 < lexemes.size()) {
+			const Lexeme& next = lexemes[i + 1];
+
+			//отсеивание ()
+			if (curr.type == LexemeType::OpenBracket && next.type == LexemeType::CloseBracket)
+				throw ExpressionError("Empty brackets", curr.position);
+
+			//после операнда ) не операнд ( унарный
+			if (curr.type == LexemeType::Operand || curr.type == LexemeType::CloseBracket)
+				if (next.type == LexemeType::Operand || next.type == LexemeType::OpenBracket || next.type == LexemeType::UnaryOp)
+					throw ExpressionError("Expected Binary Op, Close Bracket after " + curr.lexeme, next.position);
+
+			//после бинарного унарного ( не бинарный унарный )
+			if (curr.type == LexemeType::BinaryOp || curr.type == LexemeType::UnaryOp || curr.type == LexemeType::OpenBracket)
+				if (next.type == LexemeType::BinaryOp || next.type == LexemeType::UnaryOp || next.type == LexemeType::CloseBracket)
+					throw ExpressionError("Expected Operand, Open Bracket after " + curr.lexeme, next.position);
+
+		}
+	}
+
+	const Lexeme& last = lexemes.back();
+	if (last.type == LexemeType::BinaryOp || last.type == LexemeType::UnaryOp || last.type == LexemeType::CloseBracket)
+		throw ExpressionError("Unfinished expression at " + last.lexeme, last.position);
+
+	if (!bracketsPos.isEmpty()) {
+		size_t bracket_error = bracketsPos.top();
+		throw ExpressionError("Unclosed bracket", bracket_error);
+	}
+}
+
+
+
+
 
 
 
