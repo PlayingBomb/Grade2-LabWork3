@@ -12,8 +12,8 @@ using namespace std;
 
 class ExpressionError : public runtime_error {
 	size_t error_position;
-
-	ExpressionError(const string& msg, size_t pos) : error_position(pos), runtime_error(msg + " в позиции " + std::to_string(pos)) {}
+public:
+	ExpressionError(const string& msg, size_t pos) : error_position(pos), runtime_error(msg + " at position " + std::to_string(pos)) {}
 };
 
 class TPostfix {
