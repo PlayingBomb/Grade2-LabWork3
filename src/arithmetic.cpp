@@ -28,7 +28,6 @@ void TPostfix::setExpression(const string& exp) {
 }
 
 TPostfix::TPostfix(const string& exp) {
-	if (!exp.empty())
 		setExpression(exp);
 }
 
@@ -284,7 +283,7 @@ void TPostfix::syntaxCheck() const {
 	}
 
 	const Lexeme& last = lexemes.back();
-	if (last.type == LexemeType::BinaryOp || last.type == LexemeType::UnaryOp || last.type == LexemeType::CloseBracket)
+	if (last.type == LexemeType::BinaryOp || last.type == LexemeType::UnaryOp || last.type == LexemeType::OpenBracket)
 		throw ExpressionError("Unfinished expression at " + last.lexeme, last.position);
 
 	if (!bracketsPos.isEmpty()) {
