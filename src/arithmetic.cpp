@@ -461,7 +461,7 @@ double TPostfix::calculate() const {
 				valueStack.push(left * right);
 			}
 			else if (curr.lexeme == "/") {
-				if (right <= 1e-12)
+				if (std::abs(right) <= 1e-12)
 					throw ExpressionError("Cannot divide by zero", curr.position);
 				valueStack.push(left / right);
 			}

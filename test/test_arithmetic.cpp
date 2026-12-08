@@ -7,6 +7,7 @@
 
 namespace {
     const double zero = 1e-9;
+    const double func_zero = 1e-3;
 }
 
 //Валидные выражения: форматы чисел и лексер
@@ -746,4 +747,121 @@ TEST(ArithmeticEdgeCases, default_constructor_throws_on_empty_expression) {
         },
         ExpressionError
             );
+}
+
+//Функции
+
+TEST(ArithmeticFunctions, sin_basic_values) {
+    EXPECT_NEAR(TPostfix("sin(0)").calculate(), 0.0, zero);
+    EXPECT_NEAR(TPostfix("sin(1)").calculate(), std::sin(1.0), zero);
+    EXPECT_NEAR(TPostfix("sin(1.5707)").calculate(), 1.0, func_zero);
+    EXPECT_NEAR(TPostfix("sin(3.1415)").calculate(), 0.0, func_zero);
+    EXPECT_NEAR(TPostfix("sin(~1)").calculate(), -std::sin(1.0), zero);
+}
+
+TEST(ArithmeticFunctions, cos_basic_values) {
+    EXPECT_NEAR(TPostfix("cos(0)").calculate(), 1.0, zero);
+    EXPECT_NEAR(TPostfix("cos(1)").calculate(), std::cos(1.0), zero);
+    EXPECT_NEAR(TPostfix("cos(3.1415)").calculate(), -1.0, func_zero);
+    EXPECT_NEAR(TPostfix("cos(~1)").calculate(), std::cos(-1.0), zero);
+}
+
+TEST(ArithmeticFunctions, tg_basic_values) {
+    EXPECT_NEAR(TPostfix("tg(0)").calculate(), 0.0, zero);
+    EXPECT_NEAR(TPostfix("tg(1)").calculate(), std::tan(1.0), zero);
+    EXPECT_NEAR(TPostfix("tg(0.7853)").calculate(), 1.0, func_zero);
+    EXPECT_NEAR(TPostfix("tg(~1)").calculate(), std::tan(-1.0), zero);
+    EXPECT_NEAR(TPostfix("sin(1) / cos(1)").calculate(), std::tan(1.0), zero);
+}
+
+TEST(ArithmeticFunctions, ctg_basic_values) {
+    EXPECT_NEAR(TPostfix("ctg(1)").calculate(), 1.0 / std::tan(1.0), zero);
+    EXPECT_NEAR(TPostfix("ctg(0.7853)").calculate(), 1.0, func_zero);
+    EXPECT_NEAR(TPostfix("ctg(1.5707)").calculate(), 0.0, func_zero);
+    EXPECT_NEAR(TPostfix("ctg(~1)").calculate(), 1.0 / std::tan(-1.0), zero);
+    EXPECT_NEAR(TPostfix("ctg(1) * tg(1)").calculate(), 1.0, zero);
+}
+
+TEST(ArithmeticFunctions, ln_basic_values) {
+    EXPECT_NEAR(TPostfix("ln(1)").calculate(), 0.0, zero);
+    EXPECT_NEAR(TPostfix("ln(2.7182)").calculate(), 1.0, func_zero);
+    EXPECT_NEAR(TPostfix("ln(10)").calculate(), std::log(10.0), zero);
+    EXPECT_NEAR(TPostfix("ln(1e-3)").calculate(), std::log(0.001), zero);
+    EXPECT_NEAR(TPostfix("ln(10) / ln(2)").calculate(), std::log(10.0) / std::log(2.0), zero);
+}
+
+TEST(ArithmeticFunctions, function_results_in_arithmetic_expressions) {
+    EXPECT_NEAR(TPostfix("10 / (2 * ctg(1) * tg(1))").calculate(), 5.0, zero);
+}
+
+TEST(ArithmeticFunctions, functions_without_brackets) {
+    EXPECT_NEAR(TPostfix("sin 0 + 2 * 3").calculate(), 6.0, zero);
+}
+
+TEST(ArithmeticFunctions, function_names_register_sensitive) {
+    EXPECT_NEAR(TPostfix("SiN(0) + CoS(0)").calculate(), 1.0, zero);
+    EXPECT_NEAR(TPostfix("TG(0) + CTG(1)").calculate(), 1.0 / std::tan(1.0), zero);
+    EXPECT_NEAR(TPostfix("LN(1)").calculate(), 0.0, zero);
+}
+
+TEST(ArithmeticFunctions, in_brackets_function_calls) {
+    EXPECT_NEAR(TPostfix("ln(cos(0) + 1)").calculate(), std::log(2.0), zero);
+}
+
+TEST(ArithmeticFunctions, functions_with_expression_arguments) {
+    EXPECT_NEAR(TPostfix("sin((1 + 2) * 2)").calculate(), std::sin(6.0), zero);
+    EXPECT_NEAR(TPostfix("ln((1 + 1) * (1 + 1))").calculate(), std::log(4.0), zero);
+}
+
+TEST(ArithmeticFunctions, functions_with_unary_minus_arguments) {
+    EXPECT_NEAR(TPostfix("sin(~1)").calculate(), -std::sin(1.0), zero);
+    EXPECT_NEAR(TPostfix("ln(~(~2))").calculate(), std::log(2.0), zero);
+}
+
+TEST(ArithmeticFunctions, function_priority_with_multiplication_and_division) {
+    EXPECT_NEAR(TPostfix("sin(1) / (~cos(1))").calculate(), -std::tan(1.0), zero);
+}
+
+TEST(ArithmeticFunctions, spaces_around_function_names_and_arguments) {
+    EXPECT_NEAR(TPostfix(" \t sin ( 0 ) \t + \t cos ( 0 ) ").calculate(), 1.0, zero);
+    EXPECT_NEAR(TPostfix(" ln ( 1 ) ").calculate(), 0.0, zero);
+}
+
+TEST(ArithmeticFunctions, functions_with_exponential_notation_arguments) {
+    EXPECT_NEAR(TPostfix("sin(1e-3)").calculate(), std::sin(0.001), zero);
+    EXPECT_NEAR(TPostfix("cos(0E0)").calculate(), 1.0, zero);
+}
+
+TEST(ArithmeticFunctions, reuse_set_expression_with_functions) {
+    TPostfix exp("sin(0)");
+    ASSERT_NEAR(exp.calculate(), 0.0, zero);
+
+    exp.setExpression("cos(0)");
+    EXPECT_NEAR(exp.calculate(), 1.0, zero);
+
+    exp.setExpression("ln(1)");
+    EXPECT_NEAR(exp.calculate(), 0.0, zero);
+}
+
+TEST(ArithmeticFunctions, functions_inside_extra_brackets) {
+    EXPECT_NEAR(TPostfix("((sin(0)))").calculate(), 0.0, zero);
+    EXPECT_NEAR(TPostfix("(sin(0)) + (cos(0))").calculate(), 1.0, zero);
+}
+
+TEST(ArithmeticFunctions, deep_brackets_functions) {
+    EXPECT_NEAR(
+        TPostfix("sin(cos(sin(cos(0))))").calculate(),
+        std::sin(std::cos(std::sin(std::cos(0.0)))),
+        zero
+    );
+    EXPECT_NEAR(
+        TPostfix("ln(cos(sin(0)) + 1)").calculate(),
+        std::log(2.0),
+        zero
+    );
+    EXPECT_NEAR(
+        TPostfix("tg(ctg(1) * tg(1))").calculate(),
+        std::tan(1.0),
+        zero
+    );
 }
