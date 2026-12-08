@@ -23,6 +23,7 @@ public:
 		Operand,
 		BinaryOp,
 		UnaryOp,
+		Function,
 		OpenBracket,
 		CloseBracket
 	};
@@ -43,6 +44,7 @@ private:
 
 	static int getPriority(const string& op);
 	static bool isUnaryOp(const string& op);
+	static bool isFunction(const string& name);
 	static bool isBinaryOp(char op_c);
 
 	void toLexemes();

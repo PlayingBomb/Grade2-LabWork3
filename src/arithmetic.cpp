@@ -3,6 +3,7 @@
 #include "arithmetic.h"
 #include <cctype>
 #include <cstdlib>
+#include <cmath>
 #include <sstream>
 
 namespace {
@@ -40,6 +41,8 @@ const vector<TPostfix::Lexeme>& TPostfix::getLexemePostfix() const noexcept {
 }
 
 int TPostfix::getPriority(const string& op) {
+	if (isFunction(op))
+		return 4;
 	if (op == "~")
 		return 3;
 	if (op == "*" || op == "/")
@@ -51,6 +54,10 @@ int TPostfix::getPriority(const string& op) {
 
 bool TPostfix::isUnaryOp(const string& op) {
 	return op == "~";
+}
+
+bool TPostfix::isFunction(const string& name) {
+	return name == "sin" || name == "cos" || name == "tg" || name == "ctg" || name == "ln";
 }
 
 bool TPostfix::isBinaryOp(char op) {
@@ -175,6 +182,29 @@ void TPostfix::toLexemes() {
 		if (isspace(u_c))
 			continue;
 
+		//название функции (sin, cos, tg, ctg, ln)
+		if (isalpha(u_c)) {
+			size_t namePos = i;
+			string name;
+			//пока есть буквы пишем название функции
+			while (i < infix_exp.size() && isalpha(static_cast<unsigned char>(infix_exp[i]))) {
+				name.push_back(static_cast<char>(tolower(static_cast<unsigned char>(infix_exp[i]))));
+				i++;
+			}
+			i--;
+
+			if (!isFunction(name))
+				throw ExpressionError("Unknown function " + name, namePos);
+
+			Lexeme lexeme;
+			lexeme.type = LexemeType::Function;
+			lexeme.lexeme = name;
+			lexeme.priority = getPriority(name);
+			lexeme.position = namePos;
+			lexemes.push_back(lexeme);
+			continue;
+		}
+
 		//начало операнда
 		if (isdigit(u_c)) {
 			state = LexerState::Digit;
@@ -269,13 +299,13 @@ void TPostfix::syntaxCheck() const {
 			if (curr.type == LexemeType::OpenBracket && next.type == LexemeType::CloseBracket)
 				throw ExpressionError("Empty brackets", curr.position);
 
-			//после операнда ) не операнд ( унарный
+			//после операнда ) не операнд ( унарный функция
 			if (curr.type == LexemeType::Operand || curr.type == LexemeType::CloseBracket)
-				if (next.type == LexemeType::Operand || next.type == LexemeType::OpenBracket || next.type == LexemeType::UnaryOp)
+				if (next.type == LexemeType::Operand || next.type == LexemeType::OpenBracket || next.type == LexemeType::UnaryOp || next.type == LexemeType::Function)
 					throw ExpressionError("Expected Binary Op, Close Bracket after " + curr.lexeme, next.position);
 
-			//после бинарного унарного ( не бинарный унарный )
-			if (curr.type == LexemeType::BinaryOp || curr.type == LexemeType::UnaryOp || curr.type == LexemeType::OpenBracket)
+			//после бинарного унарного ( функции не бинарный )
+			if (curr.type == LexemeType::BinaryOp || curr.type == LexemeType::UnaryOp || curr.type == LexemeType::OpenBracket || curr.type == LexemeType::Function)
 				if (next.type == LexemeType::BinaryOp || next.type == LexemeType::CloseBracket)
 					throw ExpressionError("Expected Operand, Open Bracket after " + curr.lexeme, next.position);
 
@@ -283,7 +313,7 @@ void TPostfix::syntaxCheck() const {
 	}
 
 	const Lexeme& last = lexemes.back();
-	if (last.type == LexemeType::BinaryOp || last.type == LexemeType::UnaryOp || last.type == LexemeType::OpenBracket)
+	if (last.type == LexemeType::BinaryOp || last.type == LexemeType::UnaryOp || last.type == LexemeType::OpenBracket || last.type == LexemeType::Function)
 		throw ExpressionError("Unfinished expression at " + last.lexeme, last.position);
 
 	if (!bracketsPos.isEmpty()) {
@@ -304,8 +334,8 @@ void TPostfix::toPostfix() {
 			postfix_lexemes.push_back(curr);
 		}
 
-		//унарный минус ложим поверх всегда тк наивысший приоритет
-		else if (curr.type == LexemeType::UnaryOp) {
+		//унарный минус и функции ложим поверх всегда тк наивысший приоритет и нужно получить сначала аргумент функций
+		else if (curr.type == LexemeType::UnaryOp || curr.type == LexemeType::Function) {
 			opStack.push(curr);
 		}
 
@@ -354,7 +384,7 @@ void TPostfix::toPostfix() {
 string TPostfix::getStringPostfix() const {
 	ostringstream sout;
 	for (size_t i = 0; i < postfix_lexemes.size(); i++)
-		sout << postfix_lexemes[i].lexeme;
+		sout << postfix_lexemes[i].lexeme << " ";
 
 	return sout.str();
 }
@@ -374,8 +404,45 @@ double TPostfix::calculate() const {
 		}
 		else if (curr.type == LexemeType::UnaryOp) {
 			if (valueStack.getAmount() < 1)
-				throw ExpressionError("Cannot find operand for ~", curr.position);
+				throw ExpressionError("Cannot find operand for " + curr.lexeme, curr.position);
 			valueStack.push(-valueStack.pop());
+		}
+		else if (curr.type == LexemeType::Function) {
+			if (valueStack.getAmount() < 1)
+				throw ExpressionError("Cannot find operand for " + curr.lexeme, curr.position);
+
+			double arg = valueStack.pop();
+			double result = 0.0;
+
+			if (curr.lexeme == "sin") {
+				result = sin(arg);
+			}
+
+			else if (curr.lexeme == "cos") {
+				result = cos(arg);
+			}
+
+			else if (curr.lexeme == "tg") {
+				double cos_check = cos(arg);
+				if (abs(cos_check) < 1e-12)
+					throw ExpressionError("tg is undefined for cos ~= 0", curr.position);
+				result = sin(arg) / cos_check;
+			}
+
+			else if (curr.lexeme == "ctg") {
+				double sin_check = sin(arg);
+				if (abs(sin_check) < 1e-12)
+					throw ExpressionError("ctg is undefined for sin ~= 0", curr.position);
+				result = cos(arg) / sin_check;
+			}
+
+			else if (curr.lexeme == "ln") {
+				if (arg <= 0.0)
+					throw ExpressionError("ln is undefined for non-positive argument", curr.position);
+				result = log(arg);
+			}
+
+			valueStack.push(result);
 		}
 		else if (curr.type == LexemeType::BinaryOp) {
 			if (valueStack.getAmount() < 2)
@@ -394,7 +461,7 @@ double TPostfix::calculate() const {
 				valueStack.push(left * right);
 			}
 			else if (curr.lexeme == "/") {
-				if (right == 0.0)
+				if (right <= 1e-12)
 					throw ExpressionError("Cannot divide by zero", curr.position);
 				valueStack.push(left / right);
 			}

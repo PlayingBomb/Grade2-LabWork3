@@ -12,6 +12,7 @@ int main() {
     string input;
     cout << "Type arithmetic expression" << endl;
     cout << u8"\u2588 + - * / binary op \u2588 ~ unary op \u2588 ( ) brackets \u2588" << endl;
+    cout << u8"\u2588 sin cos tg ctg ln functions \u2588" << endl;
     getline(cin, input);
 
     try {
