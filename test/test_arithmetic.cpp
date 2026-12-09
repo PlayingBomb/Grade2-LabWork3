@@ -318,19 +318,6 @@ TEST(ArithmeticLexerErrors, unrecognized_symbols_and_leading_minus) {
     EXPECT_THROW(
         {
             try {
-                TPostfix exp("2 + a");
-            }
-            catch (const ExpressionError& err) {
-                EXPECT_EQ(err.error_position, 4);
-                throw;
-            }
-        },
-        ExpressionError
-            );
-
-    EXPECT_THROW(
-        {
-            try {
                 TPostfix exp("2,5");
             }
             catch (const ExpressionError& err) {
@@ -864,4 +851,87 @@ TEST(ArithmeticFunctions, deep_brackets_functions) {
         std::tan(1.0),
         zero
     );
+}
+
+//Переменные
+
+TEST(ArithmeticVariables, variable_value_is_substituted) {
+    TPostfix exp("x + 2 * y");
+    exp.setVariable("x", 3);
+    exp.setVariable("y", 4);
+    EXPECT_NEAR(exp.calculate(), 11.0, zero);
+}
+
+TEST(ArithmeticVariables, variable_can_be_changed) {
+    TPostfix exp("x * x");
+    exp.setVariable("x", 3);
+    EXPECT_NEAR(exp.calculate(), 9.0, zero);
+
+    exp.setVariable("x", -2);
+    EXPECT_NEAR(exp.calculate(), 4.0, zero);
+}
+
+TEST(ArithmeticVariables, variables_inside_functions_and_brackets) {
+    TPostfix exp("sin(x) + ln(y)");
+    exp.setVariable("x", 0);
+    exp.setVariable("y", 1);
+    EXPECT_NEAR(exp.calculate(), 0.0, zero);
+}
+
+TEST(ArithmeticVariables, unknown_variable_throws_on_calculate) {
+    EXPECT_THROW(
+        {
+            try {
+                TPostfix exp("2 + a");
+                exp.calculate();
+            }
+            catch (const ExpressionError& err) {
+                EXPECT_EQ(err.error_position, 4);
+                throw;
+            }
+        },
+        ExpressionError
+            );
+}
+
+TEST(ArithmeticVariables, get_variables_returns_unique_names_in_order) {
+    TPostfix exp("a + b * a + c");
+    vector<string> names = exp.getVariables();
+    ASSERT_EQ(names.size(), 3);
+    EXPECT_EQ(names[0], "a");
+    EXPECT_EQ(names[1], "b");
+    EXPECT_EQ(names[2], "c");
+}
+
+TEST(ArithmeticVariables, variable_names_are_case_sensitive) {
+    TPostfix exp("x + X");
+    exp.setVariable("x", 1);
+    exp.setVariable("X", 2);
+    EXPECT_NEAR(exp.calculate(), 3.0, zero);
+}
+
+TEST(ArithmeticVariables, variables_are_kept_after_set_expression) {
+    TPostfix exp("x + 1");
+    exp.setVariable("x", 5);
+    EXPECT_NEAR(exp.calculate(), 6.0, zero);
+
+    exp.setExpression("x * 2");
+    EXPECT_NEAR(exp.calculate(), 10.0, zero);
+}
+
+TEST(ArithmeticVariables, clear_variables_makes_them_unknown) {
+    TPostfix exp("x + 1");
+    exp.setVariable("x", 5);
+    EXPECT_TRUE(exp.hasVariable("x"));
+
+    exp.clearVariables();
+    EXPECT_FALSE(exp.hasVariable("x"));
+    EXPECT_THROW(exp.calculate(), ExpressionError);
+}
+
+TEST(ArithmeticVariables, variable_with_digits_and_underscore) {
+    TPostfix exp("x_1 + abc2");
+    exp.setVariable("x_1", 2);
+    exp.setVariable("abc2", 3);
+    EXPECT_NEAR(exp.calculate(), 5.0, zero);
 }

@@ -40,6 +40,70 @@ const vector<TPostfix::Lexeme>& TPostfix::getLexemePostfix() const noexcept {
 	return postfix_lexemes;
 }
 
+int TPostfix::findVariable(const string& name) const noexcept {
+	for (size_t i = 0; i < variable_names.size(); i++)
+		if (variable_names[i] == name)
+			return static_cast<int>(i);
+	return -1;
+}
+
+bool TPostfix::hasVariable(const string& name) const noexcept {
+	return findVariable(name) >= 0;
+}
+
+void TPostfix::setVariable(const string& name, double value) {
+	int pos = findVariable(name);
+
+	if (pos >= 0) {
+		variable_values[static_cast<size_t>(pos)] = value;
+		return;
+	}
+
+	variable_names.push_back(name);
+	variable_values.push_back(value);
+}
+
+double TPostfix::getVariable(const string& name) const {
+	int pos = findVariable(name);
+	if (pos < 0)
+		throw runtime_error("variable isn't set: " + name);
+	return variable_values[static_cast<size_t>(pos)];
+}
+
+void TPostfix::clearVariables() noexcept {
+	variable_names.clear();
+	variable_values.clear();
+}
+
+vector<string> TPostfix::getVariables() const {
+	vector<string> names;
+
+	for (size_t i = 0; i < lexemes.size(); i++) {
+
+		if (lexemes[i].type != LexemeType::Variable)
+			continue;
+
+		bool alreadyAdded = false;
+		for (size_t j = 0; j < names.size(); j++) {
+			if (names[j] == lexemes[i].lexeme) {
+				alreadyAdded = true;
+				break;
+			}
+		}
+		if (!alreadyAdded)
+			names.push_back(lexemes[i].lexeme);
+	}
+	return names;
+}
+
+bool TPostfix::isVariableStart(unsigned char c) {
+	return isalpha(c) != 0;
+}
+
+bool TPostfix::isVariableChar(unsigned char c) {
+	return isalpha(c) != 0 || isdigit(c) != 0 || c == '_';
+}
+
 int TPostfix::getPriority(const string& op) {
 	if (isFunction(op))
 		return 4;
@@ -182,25 +246,38 @@ void TPostfix::toLexemes() {
 		if (isspace(u_c))
 			continue;
 
-		//название функции (sin, cos, tg, ctg, ln)
-		if (isalpha(u_c)) {
+		//название функции (sin, cos, tg, ctg, ln) или переменной
+		if (isVariableStart(u_c)) {
 			size_t namePos = i;
-			string name;
-			//пока есть буквы пишем название функции
-			while (i < infix_exp.size() && isalpha(static_cast<unsigned char>(infix_exp[i]))) {
-				name.push_back(static_cast<char>(tolower(static_cast<unsigned char>(infix_exp[i]))));
+
+			string originalName;
+			string lowerName;
+
+			//пока есть буквы пишем название функции или переменной
+			while (i < infix_exp.size() && isVariableChar(static_cast<unsigned char>(infix_exp[i]))) {
+
+				unsigned char nameChar = static_cast<unsigned char>(infix_exp[i]);
+
+				originalName.push_back(static_cast<char>(nameChar));
+
+				lowerName.push_back(static_cast<char>(tolower(nameChar)));
 				i++;
 			}
 			i--;
 
-			if (!isFunction(name))
-				throw ExpressionError("Unknown function " + name, namePos);
-
 			Lexeme lexeme;
-			lexeme.type = LexemeType::Function;
-			lexeme.lexeme = name;
-			lexeme.priority = getPriority(name);
 			lexeme.position = namePos;
+
+			if (isFunction(lowerName)) {
+				lexeme.type = LexemeType::Function;
+				lexeme.lexeme = lowerName;
+				lexeme.priority = getPriority(lowerName);
+			}
+			else {
+				lexeme.type = LexemeType::Variable;
+				lexeme.lexeme = originalName;
+			}
+
 			lexemes.push_back(lexeme);
 			continue;
 		}
@@ -299,9 +376,9 @@ void TPostfix::syntaxCheck() const {
 			if (curr.type == LexemeType::OpenBracket && next.type == LexemeType::CloseBracket)
 				throw ExpressionError("Empty brackets", curr.position);
 
-			//после операнда ) не операнд ( унарный функция
-			if (curr.type == LexemeType::Operand || curr.type == LexemeType::CloseBracket)
-				if (next.type == LexemeType::Operand || next.type == LexemeType::OpenBracket || next.type == LexemeType::UnaryOp || next.type == LexemeType::Function)
+			//после операнда ) переменной не операнд ( унарный функция переменная
+			if (curr.type == LexemeType::Operand  || curr.type == LexemeType::CloseBracket || curr.type == LexemeType::Variable)
+				if (next.type == LexemeType::Operand || next.type == LexemeType::OpenBracket || next.type == LexemeType::UnaryOp || next.type == LexemeType::Function || next.type == LexemeType::Variable)
 					throw ExpressionError("Expected Binary Op, Close Bracket after " + curr.lexeme, next.position);
 
 			//после бинарного унарного ( функции не бинарный )
@@ -329,8 +406,8 @@ void TPostfix::toPostfix() {
 	for (size_t i = 0; i < lexemes.size();i++) {
 		const Lexeme& curr = lexemes[i];
 
-		//операнды сразу в запись
-		if (curr.type == LexemeType::Operand) {
+		//операнды и переменные сразу в запись
+		if (curr.type == LexemeType::Operand || curr.type == LexemeType::Variable) {
 			postfix_lexemes.push_back(curr);
 		}
 
@@ -401,6 +478,14 @@ double TPostfix::calculate() const {
 
 		if (curr.type == LexemeType::Operand) {
 			valueStack.push(curr.value);
+		}
+		else if (curr.type == LexemeType::Variable) {
+			int pos = findVariable(curr.lexeme);
+
+			if (pos < 0)
+				throw ExpressionError("Unknown variable " + curr.lexeme, curr.position);
+
+			valueStack.push(variable_values[static_cast<size_t>(pos)]);
 		}
 		else if (curr.type == LexemeType::UnaryOp) {
 			if (valueStack.getAmount() < 1)
